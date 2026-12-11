@@ -44,7 +44,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Future<void> _loadFavorites() async {
     final client = HttpClient();
     try {
-      final req = await client.getUrl(Uri.parse('http://127.0.0.1:8000/api/v1/favorites'));
+      final req = await client.getUrl(Uri.parse('https://hava-plus.onrender.com/api/v1/favorites'));
       final res = await req.close();
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -63,7 +63,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final client = HttpClient();
     try {
       final uri = Uri.parse(
-        'http://127.0.0.1:8000/api/v1/favorites?city=${Uri.encodeComponent(city.trim())}',
+        'https://hava-plus.onrender.com/api/v1/favorites?city=${Uri.encodeComponent(city.trim())}',
       );
       final req = await client.postUrl(uri);
       final res = await req.close();
@@ -81,7 +81,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final client = HttpClient();
     try {
       final uri = Uri.parse(
-        'http://127.0.0.1:8000/api/v1/weather/morning-brief?city=${Uri.encodeComponent(city.trim())}',
+        'https://hava-plus.onrender.com/api/v1/weather/morning-brief?city=${Uri.encodeComponent(city.trim())}',
       );
       final req = await client.getUrl(uri);
       final res = await req.close();
@@ -113,7 +113,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final client = HttpClient();
     try {
       final uri = Uri.parse(
-        'http://127.0.0.1:8000/api/v1/weather?city=${Uri.encodeComponent(city.trim())}',
+        'https://hava-plus.onrender.com/api/v1/weather?city=${Uri.encodeComponent(city.trim())}',
       );
       final request = await client.getUrl(uri);
       final response = await request.close();
