@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query
+from app.application.clothing_advisor import ClothingAdvisor
 from app.application.weather_service import WeatherService
 from app.core.azerbaijan_regions import list_azerbaijan_regions
 from app.domain.exceptions import CityNotFoundError, WeatherServiceError
@@ -11,6 +12,17 @@ service = WeatherService()
 @router.get("/regions", response_model=list[str])
 def get_regions():
     return list_azerbaijan_regions()
+
+
+@router.get("/morning-brief")
+async def get_morning_brief(city: str = Query(default="Baku", min_length=1)):
+    try:
+        data, condition, _ = await service.get_weather(city)
+        return ClothingAdvisor.build_morning_brief(data, condition)
+    except CityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except WeatherServiceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.get("", response_model=WeatherResponse)

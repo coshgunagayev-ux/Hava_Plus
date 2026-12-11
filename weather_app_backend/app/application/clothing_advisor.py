@@ -27,3 +27,10 @@ class ClothingAdvisor:
             advice.append(f"Yağış ehtimalı yüksəkdir ({data.rain_probability}%) — çətir götür.")
 
         return advice
+
+    @staticmethod
+    def build_morning_brief(data: WeatherData, condition: str) -> dict[str, str]:
+        advice = ClothingAdvisor.build_advice(data)
+        title = f"Sabahın xeyir! {data.city}: {data.temperature_c}°C ({condition})"
+        body = " ".join(advice[:2])
+        return {"title": title, "body": body}

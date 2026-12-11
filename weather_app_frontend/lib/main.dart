@@ -29,17 +29,7 @@ class WeatherScreen extends StatefulWidget {
 
 class _WeatherScreenState extends State<WeatherScreen> {
   final TextEditingController _cityController = TextEditingController(text: 'Bakı');
-  final List<String> _quickRegions = [
-    'Bakı',
-    'Gəncə',
-    'Sumqayıt',
-    'Şəki',
-    'Qəbələ',
-    'Lənkəran',
-    'Naxçıvan',
-    'Şuşa',
-  ];
-
+  List<String> _favorites = ['Bakı', 'Gəncə', 'Şəki', 'Qəbələ'];
   Map<String, dynamic>? _weather;
   bool _loading = false;
   String? _error;
@@ -47,7 +37,71 @@ class _WeatherScreenState extends State<WeatherScreen> {
   @override
   void initState() {
     super.initState();
+    _loadFavorites();
     _fetchWeather('Bakı');
+  }
+
+  Future<void> _loadFavorites() async {
+    final client = HttpClient();
+    try {
+      final req = await client.getUrl(Uri.parse('http://127.0.0.1:8000/api/v1/favorites'));
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final list = (jsonDecode(body) as List<dynamic>).cast<String>();
+        if (list.isNotEmpty) {
+          setState(() => _favorites = list);
+        }
+      }
+    } catch (_) {
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> _saveFavorite(String city) async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse(
+        'http://127.0.0.1:8000/api/v1/favorites?city=${Uri.encodeComponent(city.trim())}',
+      );
+      final req = await client.postUrl(uri);
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final list = (jsonDecode(body) as List<dynamic>).cast<String>();
+        setState(() => _favorites = list);
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> _showMorningNotification(String city) async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse(
+        'http://127.0.0.1:8000/api/v1/weather/morning-brief?city=${Uri.encodeComponent(city.trim())}',
+      );
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      if (res.statusCode == 200 && mounted) {
+        final body = await res.transform(utf8.decoder).join();
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: Text('🔔 ${data['title']}'),
+            content: Text('${data['body']}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Bağla')),
+            ],
+          ),
+        );
+      }
+    } finally {
+      client.close();
+    }
   }
 
   Future<void> _fetchWeather(String city) async {
@@ -89,9 +143,19 @@ class _WeatherScreenState extends State<WeatherScreen> {
   @override
   Widget build(BuildContext context) {
     final adviceList = (_weather?['advice'] as List<dynamic>?) ?? [];
+    final currentCity = (_weather?['city'] as String?) ?? 'Bakı';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('HavaPlus — Azərbaycan')),
+      appBar: AppBar(
+        title: const Text('HavaPlus — Azərbaycan'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: '07:30 Səhər Bildirişini Sına',
+            onPressed: () => _showMorningNotification(currentCity),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -120,10 +184,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
               height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: _quickRegions.length,
+                itemCount: _favorites.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
-                  final region = _quickRegions[index];
+                  final region = _favorites[index];
                   return ActionChip(
                     label: Text(region),
                     onPressed: () {
@@ -145,11 +209,19 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      Text(
-                        '${_weather!['city']}, ${_weather!['country']}',
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '${_weather!['city']}, ${_weather!['country']}',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.star_border, color: Colors.amber),
+                            onPressed: () => _saveFavorite(currentCity),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
                       Text(
                         '${_weather!['temperature_c']} °C',
                         style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w700),
