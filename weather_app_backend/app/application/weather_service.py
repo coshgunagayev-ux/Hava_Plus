@@ -1,17 +1,31 @@
 from app.application.clothing_advisor import ClothingAdvisor
+from app.core.azerbaijan_regions import normalize_name
 from app.domain.entities.weather import WeatherData
+from app.infrastructure.cache.memory_cache import MemoryCache
 from app.infrastructure.services.open_meteo_client import OpenMeteoClient
 
 
 class WeatherService:
-    def __init__(self, client: OpenMeteoClient | None = None):
+    def __init__(
+        self,
+        client: OpenMeteoClient | None = None,
+        cache: MemoryCache | None = None,
+    ):
         self.client = client or OpenMeteoClient()
+        self.cache = cache or MemoryCache(ttl_seconds=600)
 
     async def get_weather(self, city: str) -> tuple[WeatherData, str, list[str]]:
+        cache_key = normalize_name(city)
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         data = await self.client.fetch_current_weather(city.strip())
         condition = self._map_weather_code(data.weather_code)
         advice = ClothingAdvisor.build_advice(data)
-        return data, condition, advice
+        result = (data, condition, advice)
+        self.cache.set(cache_key, result)
+        return result
 
     @staticmethod
     def _map_weather_code(code: int) -> str:
