@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -12,13 +14,221 @@ class HavaPlusApp extends StatelessWidget {
     return MaterialApp(
       title: 'HavaPlus',
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        appBar: AppBar(title: const Text('HavaPlus')),
-        body: const Center(
-          child: Text(
-            'Bakı Hava Proqnozu',
-            style: TextStyle(fontSize: 22),
-          ),
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.blue),
+      home: const WeatherScreen(),
+    );
+  }
+}
+
+class WeatherScreen extends StatefulWidget {
+  const WeatherScreen({super.key});
+
+  @override
+  State<WeatherScreen> createState() => _WeatherScreenState();
+}
+
+class _WeatherScreenState extends State<WeatherScreen> {
+  final TextEditingController _cityController = TextEditingController(text: 'Bakı');
+  final List<String> _quickRegions = [
+    'Bakı',
+    'Gəncə',
+    'Sumqayıt',
+    'Şəki',
+    'Qəbələ',
+    'Lənkəran',
+    'Naxçıvan',
+    'Şuşa',
+  ];
+
+  Map<String, dynamic>? _weather;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchWeather('Bakı');
+  }
+
+  Future<void> _fetchWeather(String city) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse(
+        'http://127.0.0.1:8000/api/v1/weather?city=${Uri.encodeComponent(city.trim())}',
+      );
+      final request = await client.getUrl(uri);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+
+      if (response.statusCode == 200) {
+        setState(() {
+          _weather = jsonDecode(body) as Map<String, dynamic>;
+          _loading = false;
+        });
+      } else {
+        setState(() {
+          _error = 'Xəta (${response.statusCode}): Bölgə tapılmadı';
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _error = 'Back-End qoşulmadı (uvicorn 8000 portunda işləyirmi?)';
+        _loading = false;
+      });
+    } finally {
+      client.close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final adviceList = (_weather?['advice'] as List<dynamic>?) ?? [];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('HavaPlus — Azərbaycan')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _cityController,
+                    decoration: const InputDecoration(
+                      labelText: 'Şəhər və ya rayon (məs: Şahbuz, Qax)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => _fetchWeather(_cityController.text),
+                  child: const Text('Axtar'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _quickRegions.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final region = _quickRegions[index];
+                  return ActionChip(
+                    label: Text(region),
+                    onPressed: () {
+                      _cityController.text = region;
+                      _fetchWeather(region);
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)),
+            if (!_loading && _error == null && _weather != null) ...[
+              Card(
+                elevation: 2,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Text(
+                        '${_weather!['city']}, ${_weather!['country']}',
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${_weather!['temperature_c']} °C',
+                        style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Hiss olunan: ${_weather!['feels_like_c']} °C • ${_weather!['condition']}',
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Külək: ${_weather!['wind_speed_kmh']} km/s  |  Yağış: ${_weather!['rain_probability']}%',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          children: [
+                            const Text('Günorta (14:00)', style: TextStyle(fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${_weather!['noon_temp_c'] ?? '-'} °C',
+                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          children: [
+                            const Text('Axşam (20:00)', style: TextStyle(fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${_weather!['evening_temp_c'] ?? '-'} °C',
+                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.blue.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Bugün nə geyinməli?',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final item in adviceList)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('• $item', style: const TextStyle(fontSize: 15)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
