@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const HavaPlusApp());
@@ -89,7 +89,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         final body = await res.transform(utf8.decoder).join();
         final data = jsonDecode(body) as Map<String, dynamic>;
         showDialog(
-          context: context,
+          context: 'BuildContext' as BuildContext,
           builder: (_) => AlertDialog(
             title: Text('🔔 ${data['title']}'),
             content: Text('${data['body']}'),
@@ -185,7 +185,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _favorites.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final region = _favorites[index];
                   return ActionChip(
