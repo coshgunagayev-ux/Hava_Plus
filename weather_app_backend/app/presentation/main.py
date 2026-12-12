@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from app.presentation.api.routers.favorite_router import router as favorite_router
 from app.presentation.api.routers.weather_router import router as weather_router
-
+from app.presentation.api.routers.forecast_router import router as forecast_router
 app = FastAPI(title="HavaPlus API", version="0.1.0")
 
 app.add_middleware(
@@ -15,7 +15,7 @@ app.add_middleware(
 
 app.include_router(weather_router)
 app.include_router(favorite_router)
-
+app.include_router(forecast_router)
 
 @app.get("/", response_class=HTMLResponse)
 def home_page():
