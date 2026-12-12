@@ -125,13 +125,13 @@ async def ask_ai_stylist(
     who = "qadın" if gender.lower().strip() == "women" else "kişi"
     upcoming = "; ".join(f"{d['date']}: {d['condition']} ({d['temp_min']}..{d['temp_max']}°C, yağış {d['rain_probability']}%)" for d in days[:5])
     prompt = (
-        f"Sən HavaPlus tətbiqinin səmimi, ağıllı Azərbaycanlı köməkçisisən. "
-        f"QAYDALAR:\n"
-        f"1) İstifadəçi sadəcə salamlaşırsa (məsələn 'salam', 'necəsən'), yalnız səmimi və qısa cavab ver; özündən hava və ya geyim tövsiyəsi yazma.\n"
-        f"2) İstifadəçi nə soruşursa (hava, geyim, gündəlik plan və ya istənilən başqa mövzu), yalnız onun sualına Azərbaycan dilində dəqiq və təbii cavab ver.\n"
-        f"3) Yalnız sual hava və ya geyimlə bağlıdırsa, bu məlumatdan istifadə et — İstifadəçi: {who}, Şəhər: {resolved_name}, "
-        f"Bu gün: {today['condition']} ({today['temp_min']}..{today['temp_max']}°C, yağış {today['rain_probability']}%), "
-        f"Növbəti günlər: {upcoming}.\n"
+        f"Sən səmimi və ağıllı AI köməkçisisən. İstifadəçi ilə tam təbii danış: "
+        f"sadəcə 'salam' yazsa, 'Salam! Günün necə keçir, nədə kömək edə bilərəm?' kimi təbii salamlaş (soruşulmadan 'mən yaxşıyam' demə); "
+        f"'necəsən' soruşsa, onda hal-əhval tut. "
+        f"İstifadəçi nə sual verirsə (istər hava və geyim, istərsə də tam başqa mövzu), birbaşa həmin suala dəqiq, Azərbaycan dilində cavab ver. "
+        f"Yalnız sual hava, proqnoz və ya geyimlə bağlıdırsa bu canlı məlumatdan istifadə et (başqa mövzularda bu məlumatı heç qeyd etmə): "
+        f"İstifadəçi={who}, Şəhər={resolved_name}, Bu gün={today['condition']} ({today['temp_min']}..{today['temp_max']}°C, yağış {today['rain_probability']}%), "
+        f"Növbəti günlər={upcoming}.\n"
         f"İstifadəçinin mesajı: {question}"
     )
 
