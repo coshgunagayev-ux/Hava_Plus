@@ -123,13 +123,16 @@ async def ask_ai_stylist(
     resolved_name, _, days = await get_cached_city_forecast(city)
     today = days[0]
     who = "qadın" if gender.lower().strip() == "women" else "kişi"
+    upcoming = "; ".join(f"{d['date']}: {d['condition']} ({d['temp_min']}..{d['temp_max']}°C, yağış {d['rain_probability']}%)" for d in days[:5])
     prompt = (
-        f"Sən HavaPlus tətbiqinin səmimi Azərbaycanlı geyim stilistisən. "
-        f"İstifadəçi: {who}. Şəhər: {resolved_name}. "
-        f"Bu gün hava: {today['condition']}, minimum {today['temp_min']}°C, "
-        f"maksimum {today['temp_max']}°C, yağış ehtimalı {today['rain_probability']}%. "
-        f"İstifadəçinin sualı: '{question}'. "
-        f"Azərbaycan dilində {who} geyiminə uyğun qısa, konkret 3-4 cümləlik məsləhət ver."
+        f"Sən HavaPlus tətbiqinin səmimi, ağıllı Azərbaycanlı köməkçisisən. "
+        f"QAYDALAR:\n"
+        f"1) İstifadəçi sadəcə salamlaşırsa (məsələn 'salam', 'necəsən'), yalnız səmimi və qısa cavab ver; özündən hava və ya geyim tövsiyəsi yazma.\n"
+        f"2) İstifadəçi nə soruşursa (hava, geyim, gündəlik plan və ya istənilən başqa mövzu), yalnız onun sualına Azərbaycan dilində dəqiq və təbii cavab ver.\n"
+        f"3) Yalnız sual hava və ya geyimlə bağlıdırsa, bu məlumatdan istifadə et — İstifadəçi: {who}, Şəhər: {resolved_name}, "
+        f"Bu gün: {today['condition']} ({today['temp_min']}..{today['temp_max']}°C, yağış {today['rain_probability']}%), "
+        f"Növbəti günlər: {upcoming}.\n"
+        f"İstifadəçinin mesajı: {question}"
     )
 
     try:
