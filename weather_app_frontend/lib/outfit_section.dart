@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 class OutfitSection extends StatefulWidget {
@@ -22,11 +23,15 @@ class _OutfitSectionState extends State<OutfitSection> {
 
   final TextEditingController _aiController = TextEditingController();
 
+  String _selectedGender = 'men';
   String _selectedOccasion = 'casual';
   Map<String, dynamic>? _data;
   bool _loading = true;
   bool _aiLoading = false;
   String? _aiAnswer;
+  bool _imageLoading = false;
+  Uint8List? _outfitImageBytes;
+  String? _imageError;
 
   @override
   void initState() {
@@ -39,6 +44,8 @@ class _OutfitSectionState extends State<OutfitSection> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.city != widget.city) {
       _aiAnswer = null;
+      _outfitImageBytes = null;
+      _imageError = null;
       _fetchOutfit();
     }
   }
@@ -49,7 +56,9 @@ class _OutfitSectionState extends State<OutfitSection> {
     try {
       final city = Uri.encodeComponent(widget.city);
       final req = await client.getUrl(
-        Uri.parse('$_baseUrl/api/v1/weather/outfit?city=$city&occasion=$_selectedOccasion'),
+        Uri.parse(
+          '$_baseUrl/api/v1/weather/outfit?city=$city&occasion=$_selectedOccasion&gender=$_selectedGender',
+        ),
       );
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
@@ -80,7 +89,9 @@ class _OutfitSectionState extends State<OutfitSection> {
       final city = Uri.encodeComponent(widget.city);
       final question = Uri.encodeComponent(q);
       final req = await client.getUrl(
-        Uri.parse('$_baseUrl/api/v1/weather/ai-stylist?city=$city&question=$question'),
+        Uri.parse(
+          '$_baseUrl/api/v1/weather/ai-stylist?city=$city&question=$question&gender=$_selectedGender',
+        ),
       );
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
@@ -99,9 +110,55 @@ class _OutfitSectionState extends State<OutfitSection> {
     }
     if (mounted) {
       setState(() {
-        _aiAnswer = 'AI cavab verə bilmədi. Render yenilənəndən sonra yenə yoxla.';
+        _aiAnswer = 'AI cavab verə bilmədi. Bir az sonra yenə yoxla.';
         _aiLoading = false;
       });
+    }
+  }
+
+  Future<void> _generateOutfitImage() async {
+    setState(() {
+      _imageLoading = true;
+      _imageError = null;
+    });
+
+    final client = HttpClient();
+    try {
+      final city = Uri.encodeComponent(widget.city);
+      final req = await client.getUrl(
+        Uri.parse(
+          '$_baseUrl/api/v1/weather/ai-outfit-image?city=$city&occasion=$_selectedOccasion&gender=$_selectedGender',
+        ),
+      );
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+
+      if (decoded['image_base64'] is String) {
+        final bytes = base64Decode(decoded['image_base64'] as String);
+        if (mounted) {
+          setState(() {
+            _outfitImageBytes = bytes;
+            _imageLoading = false;
+          });
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _imageError = '${decoded['error'] ?? 'Şəkil yaradıla bilmədi.'}';
+          _imageLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _imageError = 'Serverlə əlaqə xətası.';
+          _imageLoading = false;
+        });
+      }
+    } finally {
+      client.close();
     }
   }
 
@@ -144,13 +201,48 @@ class _OutfitSectionState extends State<OutfitSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.auto_awesome, color: Color(0xFF38BDF8), size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Haraya gedirsən? (Vizual Kombin)',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              const Icon(Icons.auto_awesome, color: Color(0xFF38BDF8), size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Haraya gedirsən?',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ChoiceChip(
+                label: const Text('Kişi', style: TextStyle(fontSize: 12)),
+                selected: _selectedGender == 'men',
+                selectedColor: const Color(0xFF38BDF8),
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                labelStyle: TextStyle(
+                  color: _selectedGender == 'men'
+                      ? const Color(0xFF0B132B)
+                      : Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+                onSelected: (_) {
+                  setState(() => _selectedGender = 'men');
+                  _fetchOutfit();
+                },
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('Qadın', style: TextStyle(fontSize: 12)),
+                selected: _selectedGender == 'women',
+                selectedColor: const Color(0xFF38BDF8),
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                labelStyle: TextStyle(
+                  color: _selectedGender == 'women'
+                      ? const Color(0xFF0B132B)
+                      : Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+                onSelected: (_) {
+                  setState(() => _selectedGender = 'women');
+                  _fetchOutfit();
+                },
               ),
             ],
           ),
@@ -190,7 +282,7 @@ class _OutfitSectionState extends State<OutfitSection> {
             )
           else if (_data == null)
             const Text(
-              'Kombin yüklənir (Render oyandıqdan sonra yenilə)...',
+              'Kombin yüklənir...',
               style: TextStyle(color: Colors.white60),
             )
           else ...[
@@ -269,6 +361,45 @@ class _OutfitSectionState extends State<OutfitSection> {
             Text(
               '☂️ Çətir: ${indexes['umbrella'] ?? '-'}  •  🌡️ ${indexes['comfort'] ?? ''}',
               style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _imageLoading ? null : _generateOutfitImage,
+              icon: const Icon(Icons.palette_outlined, color: Color(0xFF38BDF8)),
+              label: Text(
+                _imageLoading ? 'Şəkil yaradılır...' : '🎨 AI ilə Kombin Şəkli Yarat',
+                style: const TextStyle(color: Colors.white),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+          if (_imageLoading) ...[
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(color: Color(0xFF38BDF8)),
+          ] else if (_outfitImageBytes != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.memory(
+                _outfitImageBytes!,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ] else if (_imageError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _imageError!,
+              style: const TextStyle(fontSize: 12, color: Colors.amberAccent),
             ),
           ],
           const SizedBox(height: 14),
