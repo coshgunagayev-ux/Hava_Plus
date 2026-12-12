@@ -92,6 +92,7 @@ async def get_outfit_recommendation(
     city: str = Query(..., min_length=1),
     occasion: str = Query("casual"),
     gender: str = Query("men"),
+    history: str = Query(""),
 ):
     resolved_name, _, days = await get_cached_city_forecast(city)
     today = days[0]
@@ -132,7 +133,7 @@ async def ask_ai_stylist(
         f"Yalnız sual hava, proqnoz və ya geyimlə bağlıdırsa bu canlı məlumatdan istifadə et (başqa mövzularda bu məlumatı heç qeyd etmə): "
         f"İstifadəçi={who}, Şəhər={resolved_name}, Bu gün={today['condition']} ({today['temp_min']}..{today['temp_max']}°C, yağış {today['rain_probability']}%), "
         f"Növbəti günlər={upcoming}.\n"
-        f"İstifadəçinin mesajı: {question}"
+        (f"Əvvəlki söhbət:\n{history}\n" if history.strip() else "") + f"İstifadəçinin mesajı: {question}"
     )
 
     try:
