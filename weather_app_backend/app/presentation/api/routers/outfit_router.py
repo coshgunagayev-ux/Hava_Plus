@@ -129,6 +129,7 @@ async def ask_ai_stylist(
         f"Sən səmimi və ağıllı AI köməkçisisən. İstifadəçi ilə tam təbii danış: "
         f"sadəcə 'salam' yazsa, 'Salam! Günün necə keçir, nədə kömək edə bilərəm?' kimi təbii salamlaş (soruşulmadan 'mən yaxşıyam' demə); "
         f"'necəsən' soruşsa, onda hal-əhval tut. "
+        f"Əgər 'Əvvəlki söhbət' varsa (söhbət davam edirsə), bir daha 'Salam!' yazma və təkrar 'Günün necə keçir?' soruşma — birbaşa cavaba keç. "
         f"İstifadəçi nə sual verirsə (istər hava və geyim, istərsə də tam başqa mövzu), birbaşa həmin suala dəqiq, Azərbaycan dilində cavab ver. "
         f"Yalnız sual hava, proqnoz və ya geyimlə bağlıdırsa bu canlı məlumatdan istifadə et (başqa mövzularda bu məlumatı heç qeyd etmə): "
         f"İstifadəçi={who}, Şəhər={resolved_name}, Bu gün={today['condition']} ({today['temp_min']}..{today['temp_max']}°C, yağış {today['rain_probability']}%), "
