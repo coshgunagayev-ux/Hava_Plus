@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'notification_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.init();
   runApp(const HavaPlusApp());
 }
 
@@ -85,18 +88,15 @@ class _WeatherScreenState extends State<WeatherScreen> {
       );
       final req = await client.getUrl(uri);
       final res = await req.close();
-      if (res.statusCode == 200 && mounted) {
+      if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
         final data = jsonDecode(body) as Map<String, dynamic>;
-        showDialog(
-          context: 'BuildContext' as BuildContext,
-          builder: (_) => AlertDialog(
-            title: Text('🔔 ${data['title']}'),
-            content: Text('${data['body']}'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Bağla')),
-            ],
-          ),
+        await NotificationService.scheduleDailyMorning(
+  title: '${data['title']}',
+  body: '${data['body']}',
+);await NotificationService.showWeatherAlert(
+          '${data['title']}',
+          '${data['body']}',
         );
       }
     } finally {
@@ -132,7 +132,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       }
     } catch (e) {
       setState(() {
-        _error = 'Back-End qoşulmadı (uvicorn 8000 portunda işləyirmi?)';
+        _error = 'Serverə qoşulmaq olmadı (internet yoxla)';
         _loading = false;
       });
     } finally {
@@ -151,7 +151,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_active_outlined),
-            tooltip: '07:30 Səhər Bildirişini Sına',
+            tooltip: 'Səhər Bildirişini Sına',
             onPressed: () => _showMorningNotification(currentCity),
           ),
         ],
