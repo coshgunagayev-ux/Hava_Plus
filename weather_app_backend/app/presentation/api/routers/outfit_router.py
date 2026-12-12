@@ -1,6 +1,8 @@
+import base64
 import os
 from fastapi import APIRouter, Query
 from google import genai
+from google.genai import types
 
 from app.presentation.api.routers.forecast_router import get_cached_city_forecast
 
@@ -11,59 +13,63 @@ def _build_outfit(
     temp: float,
     rain: int,
     occasion: str,
+    gender: str,
     next_3_days_rain: list[int],
 ) -> dict:
     occ = occasion.lower().strip()
+    is_women = gender.lower().strip() == "women"
     is_cold = temp < 10
     is_cool = 10 <= temp < 18
     is_rainy = rain >= 35
 
-    if occ == "office":
-        top = (
-            {"slot": "Üst geyim", "name": "Yun palto", "color": "Tünd göy", "icon": "coat", "reason": "Rəsmi və isti"}
-            if is_cold
-            else {"slot": "Üst geyim", "name": "Bleyzer pencək", "color": "Boz / Qara", "icon": "coat", "reason": "Ofis stili"}
-            if is_cool
-            else {"slot": "Üst geyim", "name": "Klasik köynək", "color": "Ağ / Açıq mavi", "icon": "shirt", "reason": "Yüngül və səliqəli"}
-        )
-        mid = {"slot": "Orta qat", "name": "İncə trikotaj sviter", "color": "Krem", "icon": "sweater", "reason": "Temperatur dəyişimi üçün"} if temp < 16 else None
-        bottom = {"slot": "Alt geyim", "name": "Klassik parça şalvar", "color": "Antrasit", "icon": "pants", "reason": "İş görüşünə uyğun"}
-        shoes = {"slot": "Ayaqqabı", "name": "Dəri çəkmə", "color": "Qara", "icon": "shoes", "reason": "Su keçirməz və rəsmi"} if (is_cold or is_rainy) else {"slot": "Ayaqqabı", "name": "Klassik ayaqqabı", "color": "Qəhvəyi", "icon": "shoes", "reason": "Rahat ofis stili"}
-    elif occ == "sport":
-        top = (
-            {"slot": "Üst geyim", "name": "Küləkkeçirməz idman gödəkçəsi", "color": "Qara / Neon", "icon": "coat", "reason": "Açıq havada qoruyur"}
-            if temp < 16
-            else {"slot": "Üst geyim", "name": "Nəfəsalan idman köynəyi", "color": "Göy", "icon": "shirt", "reason": "Tərlətmir"}
-        )
-        mid = {"slot": "Orta qat", "name": "Fleece hudi", "color": "Boz", "icon": "sweater", "reason": "İstiliyi saxlayır"} if is_cold else None
-        bottom = {"slot": "Alt geyim", "name": "Termal / İdman şalvarı", "color": "Tünd boz", "icon": "pants", "reason": "Hərəkət azadlığı"}
-        shoes = {"slot": "Ayaqqabı", "name": "Krossovka", "color": "Ağ / Göy", "icon": "shoes", "reason": "Yüngül və rahat"}
-    elif occ == "evening":
-        top = (
-            {"slot": "Üst geyim", "name": "Uzun kaşmir palto", "color": "Qara", "icon": "coat", "reason": "Axşam şaxtasına qarşı"}
-            if is_cold
-            else {"slot": "Üst geyim", "name": "Dəri gödəkçə", "color": "Tünd qəhvəyi", "icon": "coat", "reason": "Şık axşam görünüşü"}
-        )
-        mid = {"slot": "Orta qat", "name": "Boğazlı sviter", "color": "Bej", "icon": "sweater", "reason": "Həm isti, həm zərif"} if temp < 17 else None
-        bottom = {"slot": "Alt geyim", "name": "Tünd cins və ya chino", "color": "İndiqo", "icon": "pants", "reason": "Axşam görüşü üçün ideal"}
-        shoes = {"slot": "Ayaqqabı", "name": "Chelsea çəkmə", "color": "Qara", "icon": "shoes", "reason": "Zərif və isti"}
+    if is_women:
+        if occ == "office":
+            top = {"slot": "Üst geyim", "name": "Uzun yun palto" if is_cold else ("Bleyzer pencək" if is_cool else "İpək bluz"), "color": "Bej / Krem", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Kaşmir boğazlı sviter", "color": "Ağ", "icon": "sweater"} if temp < 16 else None
+            bottom = {"slot": "Alt geyim", "name": "Klassik şalvar və ya midi ətək", "color": "Qara", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Dəri uzunboğaz çəkmə" if (is_cold or is_rainy) else "Klassik lofer", "color": "Qara", "icon": "shoes"}
+        elif occ == "sport":
+            top = {"slot": "Üst geyim", "name": "Küləkkeçirməz idman gödəkçəsi" if temp < 16 else "Nəfəsalan idman topu", "color": "Mavi / Ağ", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Fleece hudi", "color": "Boz", "icon": "sweater"} if is_cold else None
+            bottom = {"slot": "Alt geyim", "name": "Termal idman şalvarı / leggins", "color": "Qara", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Qaçış krossovkası", "color": "Ağ", "icon": "shoes"}
+        elif occ == "evening":
+            top = {"slot": "Üst geyim", "name": "Şık kaşmir palto" if is_cold else "Dəri və ya trenç gödəkçə", "color": "Qara / Bordo", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Zərif trikotaj kofta", "color": "Krem", "icon": "sweater"} if temp < 17 else None
+            bottom = {"slot": "Alt geyim", "name": "Zərif şalvar və ya don", "color": "Qara", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Dəri botilyon", "color": "Qara", "icon": "shoes"}
+        else:
+            top = {"slot": "Üst geyim", "name": "İsti puffer gödəkçə" if is_cold else ("Trençkot" if is_cool else "Yüngül köynək"), "color": "Krem / Zeytun", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Yumşaq sviter", "color": "Açıq boz", "icon": "sweater"} if temp < 15 else None
+            bottom = {"slot": "Alt geyim", "name": "Rahat cins şalvar", "color": "Mavi", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Suya davamlı sneaker / bot", "color": "Ağ / Bej", "icon": "shoes"}
     else:
-        top = (
-            {"slot": "Üst geyim", "name": "İsti puffer gödəkçə", "color": "Zeytun / Qara", "icon": "coat", "reason": "Soyuqdan tam qoruyur"}
-            if is_cold
-            else {"slot": "Üst geyim", "name": "Cins və ya bomber gödəkçə", "color": "Mavi", "icon": "coat", "reason": "Gündəlik rahat stil"}
-            if is_cool
-            else {"slot": "Üst geyim", "name": "Pambıq t-shirt", "color": "Ağ", "icon": "shirt", "reason": "İsti və sərbəst"}
-        )
-        mid = {"slot": "Orta qat", "name": "Kapüşonlu sviter (Hoodie)", "color": "Boz", "icon": "sweater", "reason": "Səhər/axşam sərini üçün"} if temp < 15 else None
-        bottom = {"slot": "Alt geyim", "name": "Rahat cins şalvar", "color": "Mavi", "icon": "pants", "reason": "Hər günə uyğun"}
-        shoes = {"slot": "Ayaqqabı", "name": "Suya davamlı sneaker", "color": "Qara / Ağ", "icon": "shoes", "reason": "Gəzinti üçün rahat"}
+        if occ == "office":
+            top = {"slot": "Üst geyim", "name": "Yun palto" if is_cold else ("Bleyzer pencək" if is_cool else "Klasik köynək"), "color": "Tünd göy", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "İncə trikotaj sviter", "color": "Krem", "icon": "sweater"} if temp < 16 else None
+            bottom = {"slot": "Alt geyim", "name": "Klassik parça şalvar", "color": "Antrasit", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Dəri çəkmə" if (is_cold or is_rainy) else "Klassik ayaqqabı", "color": "Qara", "icon": "shoes"}
+        elif occ == "sport":
+            top = {"slot": "Üst geyim", "name": "Küləkkeçirməz idman gödəkçəsi" if temp < 16 else "Nəfəsalan idman köynəyi", "color": "Qara / Göy", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Fleece hudi", "color": "Boz", "icon": "sweater"} if is_cold else None
+            bottom = {"slot": "Alt geyim", "name": "Termal idman şalvarı", "color": "Tünd boz", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Krossovka", "color": "Ağ / Göy", "icon": "shoes"}
+        elif occ == "evening":
+            top = {"slot": "Üst geyim", "name": "Uzun kaşmir palto" if is_cold else "Dəri gödəkçə", "color": "Qara", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Boğazlı sviter", "color": "Bej", "icon": "sweater"} if temp < 17 else None
+            bottom = {"slot": "Alt geyim", "name": "Tünd cins və ya chino", "color": "İndiqo", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Chelsea çəkmə", "color": "Qara", "icon": "shoes"}
+        else:
+            top = {"slot": "Üst geyim", "name": "İsti puffer gödəkçə" if is_cold else ("Cins / bomber gödəkçə" if is_cool else "Pambıq t-shirt"), "color": "Zeytun / Qara", "icon": "coat"}
+            mid = {"slot": "Orta qat", "name": "Kapüşonlu sviter (Hoodie)", "color": "Boz", "icon": "sweater"} if temp < 15 else None
+            bottom = {"slot": "Alt geyim", "name": "Rahat cins şalvar", "color": "Mavi", "icon": "pants"}
+            shoes = {"slot": "Ayaqqabı", "name": "Suya davamlı sneaker", "color": "Qara / Ağ", "icon": "shoes"}
 
     items = [x for x in [top, mid, bottom, shoes] if x is not None]
     if is_rainy:
-        items.append({"slot": "Aksesuar", "name": "Çətir", "color": "Qara", "icon": "umbrella", "reason": f"Yağış ehtimalı {rain}%"})
+        items.append({"slot": "Aksesuar", "name": "Çətir", "color": "Qara", "icon": "umbrella"})
     elif is_cold:
-        items.append({"slot": "Aksesuar", "name": "Şərf və əlcək", "color": "Boz", "icon": "scarf", "reason": "Temperatur 10°C-dən aşağıdır"})
+        items.append({"slot": "Aksesuar", "name": "Şərf və əlcək", "color": "Boz", "icon": "scarf"})
 
     dry_3_days = all(r < 30 for r in next_3_days_rain)
     car_wash = "Əla vaxtdır (3 gün yağış yoxdur)" if dry_3_days else "Gözlə, yaxın günlərdə yağış var"
@@ -71,7 +77,7 @@ def _build_outfit(
     comfort_idx = "Qalın geyin (soyuqdur)" if is_cold else ("Sərindir, üst geyim götür" if is_cool else "Mülayim və rahat")
 
     return {
-        "headline": f"{round(temp, 1)}°C üçün {occ.upper()} kombini",
+        "headline": f"{round(temp, 1)}°C üçün kombin",
         "items": items,
         "indexes": {
             "car_wash": car_wash,
@@ -85,18 +91,19 @@ def _build_outfit(
 async def get_outfit_recommendation(
     city: str = Query(..., min_length=1),
     occasion: str = Query("casual"),
+    gender: str = Query("men"),
 ):
     resolved_name, _, days = await get_cached_city_forecast(city)
-
     today = days[0]
     avg_temp = (float(today["temp_max"]) + float(today["temp_min"])) / 2.0
     rain = int(today.get("rain_probability", 0))
     next_3_rain = [int(d.get("rain_probability", 0)) for d in days[:3]]
 
-    result = _build_outfit(avg_temp, rain, occasion, next_3_rain)
+    result = _build_outfit(avg_temp, rain, occasion, gender, next_3_rain)
     return {
         "city": resolved_name,
         "occasion": occasion,
+        "gender": gender,
         "temp_c": round(avg_temp, 1),
         "rain_probability": rain,
         **result,
@@ -107,24 +114,22 @@ async def get_outfit_recommendation(
 async def ask_ai_stylist(
     city: str = Query(..., min_length=1),
     question: str = Query("Bu gün nə geyinim?"),
+    gender: str = Query("men"),
 ):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        return {
-            "city": city,
-            "answer": "GEMINI_API_KEY hələ serverdə təyin olunmayıb.",
-        }
+        return {"city": city, "answer": "GEMINI_API_KEY təyin olunmayıb."}
 
     resolved_name, _, days = await get_cached_city_forecast(city)
-
     today = days[0]
+    who = "qadın" if gender.lower().strip() == "women" else "kişi"
     prompt = (
         f"Sən HavaPlus tətbiqinin səmimi Azərbaycanlı geyim stilistisən. "
-        f"Şəhər: {resolved_name}. "
+        f"İstifadəçi: {who}. Şəhər: {resolved_name}. "
         f"Bu gün hava: {today['condition']}, minimum {today['temp_min']}°C, "
         f"maksimum {today['temp_max']}°C, yağış ehtimalı {today['rain_probability']}%. "
         f"İstifadəçinin sualı: '{question}'. "
-        f"Azərbaycan dilində qısa, konkret, praktiki 3-4 cümləlik geyim məsləhəti ver."
+        f"Azərbaycan dilində {who} geyiminə uyğun qısa, konkret 3-4 cümləlik məsləhət ver."
     )
 
     try:
@@ -138,3 +143,39 @@ async def ask_ai_stylist(
         answer = f"AI cavab verə bilmədi: {exc}"
 
     return {"city": resolved_name, "answer": answer}
+
+
+@router.get("/ai-outfit-image")
+async def generate_outfit_image(
+    city: str = Query(..., min_length=1),
+    occasion: str = Query("casual"),
+    gender: str = Query("men"),
+):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return {"error": "GEMINI_API_KEY təyin olunmayıb."}
+
+    resolved_name, _, days = await get_cached_city_forecast(city)
+    today = days[0]
+    who = "women's" if gender.lower().strip() == "women" else "men's"
+    prompt = (
+        f"Flat-lay fashion outfit photography on a clean dark slate background, "
+        f"stylish {who} {occasion} outfit for {today['condition']} weather at "
+        f"{today['temp_min']} to {today['temp_max']} degrees Celsius in {resolved_name}. "
+        f"Neatly arranged jacket, sweater, pants or skirt, shoes, and accessories, studio lighting, no text."
+    )
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model="gemini-3.1-flash-lite-image",
+            contents=prompt,
+            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+        )
+        for part in response.candidates[0].content.parts:
+            if part.inline_data and part.inline_data.data:
+                b64 = base64.b64encode(part.inline_data.data).decode("utf-8")
+                return {"city": resolved_name, "image_base64": b64}
+        return {"error": "Şəkil yaradılmadı."}
+    except Exception as exc:
+        return {"error": f"Şəkil xətası: {exc}"}
