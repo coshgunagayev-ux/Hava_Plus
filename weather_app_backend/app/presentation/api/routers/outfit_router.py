@@ -107,3 +107,47 @@ async def get_outfit_recommendation(
         "rain_probability": rain,
         **result,
     }
+
+
+@router.get("/ai-stylist")
+async def ask_ai_stylist(
+    city: str = Query(..., min_length=1),
+    question: str = Query("Bu gün nə geyinim?"),
+):
+    import os
+    from google import genai
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return {
+            "city": city,
+            "answer": "GEMINI_API_KEY hələ serverdə təyin olunmayıb.",
+        }
+
+    resolved_name, lat, lon = await _find_coordinates(city.strip())
+    try:
+        days = await _fetch_open_meteo_16_days(lat, lon)
+    except Exception:
+        days = await _fetch_metno_fallback(lat, lon)
+
+    today = days[0]
+    prompt = (
+        f"Sən HavaPlus tətbiqinin səmimi Azərbaycanlı geyim stilistisən. "
+        f"Şəhər: {resolved_name}. "
+        f"Bu gün hava: {today['condition']}, minimum {today['temp_min']}°C, "
+        f"maksimum {today['temp_max']}°C, yağış ehtimalı {today['rain_probability']}%. "
+        f"İstifadəçinin sualı: '{question}'. "
+        f"Azərbaycan dilində qısa, konkret, praktiki 3-4 cümləlik geyim məsləhəti ver."
+    )
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+        )
+        answer = (response.text or "").strip()
+    except Exception as exc:
+        answer = f"AI cavab verə bilmədi: {exc}"
+
+    return {"city": resolved_name, "answer": answer}

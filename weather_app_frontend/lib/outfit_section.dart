@@ -1,0 +1,237 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+
+class OutfitSection extends StatefulWidget {
+  final String city;
+  const OutfitSection({super.key, required this.city});
+
+  @override
+  State<OutfitSection> createState() => _OutfitSectionState();
+}
+
+class _OutfitSectionState extends State<OutfitSection> {
+  static const String _baseUrl = 'https://hava-plus.onrender.com';
+
+  final Map<String, String> _occasions = const {
+    'casual': 'Gəzinti',
+    'office': 'İş / Ofis',
+    'sport': 'İdman',
+    'evening': 'Axşam',
+  };
+
+  String _selectedOccasion = 'casual';
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchOutfit();
+  }
+
+  @override
+  void didUpdateWidget(covariant OutfitSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.city != widget.city) {
+      _fetchOutfit();
+    }
+  }
+
+  Future<void> _fetchOutfit() async {
+    setState(() => _loading = true);
+    final client = HttpClient();
+    try {
+      final city = Uri.encodeComponent(widget.city);
+      final req = await client.getUrl(
+        Uri.parse('$_baseUrl/api/v1/weather/outfit?city=$city&occasion=$_selectedOccasion'),
+      );
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        if (mounted) {
+          setState(() {
+            _data = decoded;
+            _loading = false;
+          });
+        }
+        return;
+      }
+    } catch (_) {} finally {
+      client.close();
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  IconData _slotIcon(String iconName) {
+    switch (iconName) {
+      case 'coat':
+        return Icons.checkroom_rounded;
+      case 'shirt':
+      case 'sweater':
+        return Icons.dry_cleaning_rounded;
+      case 'pants':
+        return Icons.accessibility_new_rounded;
+      case 'shoes':
+        return Icons.ice_skating_rounded;
+      case 'umbrella':
+        return Icons.umbrella_rounded;
+      case 'scarf':
+        return Icons.ac_unit_rounded;
+      default:
+        return Icons.style_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = (_data?['items'] as List<dynamic>?) ?? [];
+    final indexes = (_data?['indexes'] as Map<String, dynamic>?) ?? {};
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.18),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_awesome, color: Color(0xFF38BDF8), size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Haraya gedirsən? (Vizual Kombin)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _occasions.entries.map((entry) {
+                final active = entry.key == _selectedOccasion;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(entry.value),
+                    selected: active,
+                    selectedColor: const Color(0xFF38BDF8),
+                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    labelStyle: TextStyle(
+                      color: active ? const Color(0xFF0B132B) : Colors.white,
+                      fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                    ),
+                    onSelected: (_) {
+                      setState(() => _selectedOccasion = entry.key);
+                      _fetchOutfit();
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
+              ),
+            )
+          else if (_data == null)
+            const Text(
+              'Kombin yüklənir (Render oyandıqdan sonra yenilə)...',
+              style: TextStyle(color: Colors.white60),
+            )
+          else ...[
+            SizedBox(
+              height: 142,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final item = items[i] as Map<String, dynamic>;
+                  return Container(
+                    width: 148,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _slotIcon('${item['icon']}'),
+                              color: const Color(0xFF38BDF8),
+                              size: 22,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${item['slot']}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white60,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${item['name']}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'Rəng: ${item['color']}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF38BDF8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '🚗 Maşın yuma: ${indexes['car_wash'] ?? '-'}',
+              style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '☂️ Çətir: ${indexes['umbrella'] ?? '-'}  •  🌡️ ${indexes['comfort'] ?? ''}',
+              style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

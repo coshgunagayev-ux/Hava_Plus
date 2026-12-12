@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'notification_service.dart';
+import 'outfit_section.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -696,6 +697,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                         ],
                       ),
                     ),
+                  const SizedBox(height: 12),
+                  OutfitSection(city: _selectedCity),
                   const SizedBox(height: 12),
                   _glassCard(
                     child: Column(

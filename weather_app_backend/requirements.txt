@@ -3,3 +3,4 @@ uvicorn[standard]
 httpx
 pytest
 APScheduler==3.11.3
+google-genai==3.9.0
