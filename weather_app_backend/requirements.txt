@@ -2,3 +2,4 @@ fastapi
 uvicorn[standard]
 httpx
 pytest
+APScheduler==3.11.3

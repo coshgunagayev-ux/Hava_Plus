@@ -129,3 +129,18 @@ async def get_multi_day_forecast(city: str = Query(..., min_length=1)):
         "updated_at": datetime.now().isoformat(),
         "forecast": days,
     }
+
+
+@router.get("/changes")
+async def list_forecast_changes():
+    from app.infrastructure.services.forecast_monitor import get_recent_changes
+
+    return {"changes": get_recent_changes()}
+
+
+@router.post("/changes/check")
+async def run_forecast_check_now():
+    from app.infrastructure.services.forecast_monitor import check_all_favorites
+
+    found = await check_all_favorites()
+    return {"checked": True, "changes_found": found}

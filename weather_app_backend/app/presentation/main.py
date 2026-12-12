@@ -1,10 +1,31 @@
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from app.presentation.api.routers.favorite_router import router as favorite_router
 from app.presentation.api.routers.weather_router import router as weather_router
 from app.presentation.api.routers.forecast_router import router as forecast_router
-app = FastAPI(title="HavaPlus API", version="0.1.0")
+from app.infrastructure.services.forecast_monitor import check_all_favorites
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(
+        check_all_favorites,
+        "interval",
+        hours=6,
+        next_run_time=datetime.now() + timedelta(seconds=10),
+    )
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+
+app = FastAPI(title="HavaPlus API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
