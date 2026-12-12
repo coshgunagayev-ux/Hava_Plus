@@ -20,9 +20,13 @@ class _OutfitSectionState extends State<OutfitSection> {
     'evening': 'Axşam',
   };
 
+  final TextEditingController _aiController = TextEditingController();
+
   String _selectedOccasion = 'casual';
   Map<String, dynamic>? _data;
   bool _loading = true;
+  bool _aiLoading = false;
+  String? _aiAnswer;
 
   @override
   void initState() {
@@ -34,6 +38,7 @@ class _OutfitSectionState extends State<OutfitSection> {
   void didUpdateWidget(covariant OutfitSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.city != widget.city) {
+      _aiAnswer = null;
       _fetchOutfit();
     }
   }
@@ -62,6 +67,42 @@ class _OutfitSectionState extends State<OutfitSection> {
       client.close();
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _askAiStylist() async {
+    final q = _aiController.text.trim().isEmpty
+        ? 'Bu gün nə geyinim?'
+        : _aiController.text.trim();
+    setState(() => _aiLoading = true);
+
+    final client = HttpClient();
+    try {
+      final city = Uri.encodeComponent(widget.city);
+      final question = Uri.encodeComponent(q);
+      final req = await client.getUrl(
+        Uri.parse('$_baseUrl/api/v1/weather/ai-stylist?city=$city&question=$question'),
+      );
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        if (mounted) {
+          setState(() {
+            _aiAnswer = '${decoded['answer']}';
+            _aiLoading = false;
+          });
+        }
+        return;
+      }
+    } catch (_) {} finally {
+      client.close();
+    }
+    if (mounted) {
+      setState(() {
+        _aiAnswer = 'AI cavab verə bilmədi. Render yenilənəndən sonra yenə yoxla.';
+        _aiLoading = false;
+      });
+    }
   }
 
   IconData _slotIcon(String iconName) {
@@ -228,6 +269,73 @@ class _OutfitSectionState extends State<OutfitSection> {
             Text(
               '☂️ Çətir: ${indexes['umbrella'] ?? '-'}  •  🌡️ ${indexes['comfort'] ?? ''}',
               style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Divider(color: Colors.white.withValues(alpha: 0.14)),
+          const SizedBox(height: 10),
+          const Text(
+            '✨ AI Stilistdən soruş',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _aiController,
+                  decoration: InputDecoration(
+                    hintText: 'Məs: Axşam bulvara gedirəm...',
+                    hintStyle: const TextStyle(color: Colors.white54, fontSize: 13),
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.08),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: _aiLoading ? null : _askAiStylist,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF38BDF8),
+                  foregroundColor: const Color(0xFF0B132B),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Soruş',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          if (_aiLoading) ...[
+            const SizedBox(height: 10),
+            const LinearProgressIndicator(color: Color(0xFF38BDF8)),
+          ] else if (_aiAnswer != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                _aiAnswer!,
+                style: const TextStyle(fontSize: 13, height: 1.4),
+              ),
             ),
           ],
         ],
