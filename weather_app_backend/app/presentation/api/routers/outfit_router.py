@@ -92,7 +92,6 @@ async def get_outfit_recommendation(
     city: str = Query(..., min_length=1),
     occasion: str = Query("casual"),
     gender: str = Query("men"),
-    history: str = Query(""),
 ):
     resolved_name, _, days = await get_cached_city_forecast(city)
     today = days[0]
@@ -116,6 +115,7 @@ async def ask_ai_stylist(
     city: str = Query(..., min_length=1),
     question: str = Query("Bu gün nə geyinim?"),
     gender: str = Query("men"),
+    history: str = Query(""),
 ):
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
