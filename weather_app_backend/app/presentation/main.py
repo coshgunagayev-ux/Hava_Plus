@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from app.presentation.api.routers.favorite_router import router as favorite_router
 from app.presentation.api.routers.weather_router import router as weather_router
 from app.presentation.api.routers.forecast_router import router as forecast_router
+from app.presentation.api.routers.outfit_router import router as outfit_router
 from app.infrastructure.services.forecast_monitor import check_all_favorites
 
 
@@ -37,6 +38,7 @@ app.add_middleware(
 app.include_router(weather_router)
 app.include_router(favorite_router)
 app.include_router(forecast_router)
+app.include_router(outfit_router)
 
 @app.get("/", response_class=HTMLResponse)
 def home_page():
