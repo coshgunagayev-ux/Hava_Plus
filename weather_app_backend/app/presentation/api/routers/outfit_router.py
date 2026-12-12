@@ -172,7 +172,10 @@ async def generate_outfit_image(
             contents=prompt,
             config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
         )
-        for part in response.candidates[0].content.parts:
+        candidates = response.candidates or []
+        content = candidates[0].content if candidates else None
+        parts = (content.parts or []) if content else []
+        for part in parts:
             if part.inline_data and part.inline_data.data:
                 b64 = base64.b64encode(part.inline_data.data).decode("utf-8")
                 return {"city": resolved_name, "image_base64": b64}
