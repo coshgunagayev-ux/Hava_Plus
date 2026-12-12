@@ -1,3 +1,4 @@
+import time
 from datetime import datetime
 from typing import Any
 
@@ -7,6 +8,8 @@ from fastapi import APIRouter, HTTPException, Query
 router = APIRouter(prefix="/api/v1/weather", tags=["Forecast"])
 
 USER_AGENT = "HavaPlus/1.0 (https://hava-plus.onrender.com)"
+_CACHE_TTL = 600
+_FORECAST_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 def _wmo_to_text(code: int) -> str:
@@ -28,7 +31,7 @@ def _wmo_to_text(code: int) -> str:
 async def _find_coordinates(city: str) -> tuple[str, float, float]:
     url = "https://geocoding-api.open-meteo.com/v1/search"
     params = {"name": city, "count": 5, "language": "en", "format": "json"}
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=4.0) as client:
         res = await client.get(url, params=params)
         res.raise_for_status()
         results = res.json().get("results") or []
@@ -49,7 +52,7 @@ async def _fetch_open_meteo_16_days(lat: float, lon: float) -> list[dict[str, An
         "timezone": "Asia/Baku",
         "forecast_days": 16,
     }
-    async with httpx.AsyncClient(timeout=12.0) as client:
+    async with httpx.AsyncClient(timeout=4.0) as client:
         res = await client.get(url, params=params)
         res.raise_for_status()
         daily = res.json()["daily"]
@@ -79,7 +82,7 @@ async def _fetch_open_meteo_16_days(lat: float, lon: float) -> list[dict[str, An
 async def _fetch_metno_fallback(lat: float, lon: float) -> list[dict[str, Any]]:
     url = f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat:.4f}&lon={lon:.4f}"
     headers = {"User-Agent": USER_AGENT}
-    async with httpx.AsyncClient(timeout=12.0, headers=headers) as client:
+    async with httpx.AsyncClient(timeout=5.0, headers=headers) as client:
         res = await client.get(url)
         res.raise_for_status()
         series = res.json()["properties"]["timeseries"]
@@ -106,8 +109,14 @@ async def _fetch_metno_fallback(lat: float, lon: float) -> list[dict[str, Any]]:
     return days
 
 
-@router.get("/forecast")
-async def get_multi_day_forecast(city: str = Query(..., min_length=1)):
+async def get_cached_city_forecast(city: str) -> tuple[str, str, list[dict[str, Any]]]:
+    key = city.strip().lower()
+    now = time.monotonic()
+    cached = _FORECAST_CACHE.get(key)
+    if cached and (now - cached[0]) < _CACHE_TTL:
+        payload = cached[1]
+        return payload["city"], payload["source"], payload["days"]
+
     resolved_name, lat, lon = await _find_coordinates(city.strip())
     source = "open-meteo"
     try:
@@ -122,6 +131,13 @@ async def get_multi_day_forecast(city: str = Query(..., min_length=1)):
                 detail="Hava proqnozu mənbələrinə qoşulmaq mümkün olmadı.",
             ) from exc
 
+    _FORECAST_CACHE[key] = (now, {"city": resolved_name, "source": source, "days": days})
+    return resolved_name, source, days
+
+
+@router.get("/forecast")
+async def get_multi_day_forecast(city: str = Query(..., min_length=1)):
+    resolved_name, source, days = await get_cached_city_forecast(city)
     return {
         "city": resolved_name,
         "days_count": len(days),

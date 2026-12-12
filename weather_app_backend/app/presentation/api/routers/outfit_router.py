@@ -2,11 +2,7 @@ import os
 from fastapi import APIRouter, Query
 from google import genai
 
-from app.presentation.api.routers.forecast_router import (
-    _fetch_metno_fallback,
-    _fetch_open_meteo_16_days,
-    _find_coordinates,
-)
+from app.presentation.api.routers.forecast_router import get_cached_city_forecast
 
 router = APIRouter(prefix="/api/v1/weather", tags=["Outfit"])
 
@@ -90,11 +86,7 @@ async def get_outfit_recommendation(
     city: str = Query(..., min_length=1),
     occasion: str = Query("casual"),
 ):
-    resolved_name, lat, lon = await _find_coordinates(city.strip())
-    try:
-        days = await _fetch_open_meteo_16_days(lat, lon)
-    except Exception:
-        days = await _fetch_metno_fallback(lat, lon)
+    resolved_name, _, days = await get_cached_city_forecast(city)
 
     today = days[0]
     avg_temp = (float(today["temp_max"]) + float(today["temp_min"])) / 2.0
@@ -123,11 +115,7 @@ async def ask_ai_stylist(
             "answer": "GEMINI_API_KEY hələ serverdə təyin olunmayıb.",
         }
 
-    resolved_name, lat, lon = await _find_coordinates(city.strip())
-    try:
-        days = await _fetch_open_meteo_16_days(lat, lon)
-    except Exception:
-        days = await _fetch_metno_fallback(lat, lon)
+    resolved_name, _, days = await get_cached_city_forecast(city)
 
     today = days[0]
     prompt = (
