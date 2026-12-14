@@ -299,6 +299,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextField(
+          autocorrect: false,
+          enableSuggestions: false,
                         onChanged: (v) => setModalState(() => filter = v),
                         decoration: InputDecoration(
                           hintText: 'Bölgə axtar (məs: Şəki, Quba)...',
@@ -385,7 +387,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Widget build(BuildContext context) {
     final isFav = _favorites.contains(_selectedCity);
 
-    return Scaffold(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -439,6 +444,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                   children: [
                     Expanded(
                       child: TextField(
+          autocorrect: false,
+          enableSuggestions: false,
                         controller: _searchController,
                         onSubmitted: (v) {
                           if (v.trim().isNotEmpty) {
@@ -793,6 +800,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
