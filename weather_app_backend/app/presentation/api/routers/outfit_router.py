@@ -1,4 +1,5 @@
 import base64
+import logging
 import os
 from fastapi import APIRouter, Query
 from google import genai
@@ -7,6 +8,7 @@ from google.genai import types
 from app.presentation.api.routers.forecast_router import get_cached_city_forecast
 
 router = APIRouter(prefix="/api/v1/weather", tags=["Outfit"])
+logger = logging.getLogger(__name__)
 
 
 def _build_outfit(
@@ -139,13 +141,14 @@ async def ask_ai_stylist(
 
     try:
         client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
+        response = await client.aio.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=prompt,
         )
         answer = (response.text or "").strip()
-    except Exception as exc:
-        answer = f"AI cavab verə bilmədi: {exc}"
+    except Exception:
+        logger.exception("AI stylist sorğusu uğursuz oldu")
+        answer = "AI hazırda cavab verə bilmir, bir az sonra yenidən yoxlayın."
 
     return {"city": resolved_name, "answer": answer}
 
@@ -172,7 +175,7 @@ async def generate_outfit_image(
 
     try:
         client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
+        response = await client.aio.models.generate_content(
             model="gemini-3.1-flash-lite-image",
             contents=prompt,
             config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
@@ -185,5 +188,6 @@ async def generate_outfit_image(
                 b64 = base64.b64encode(part.inline_data.data).decode("utf-8")
                 return {"city": resolved_name, "image_base64": b64}
         return {"error": "Şəkil yaradılmadı."}
-    except Exception as exc:
-        return {"error": f"Şəkil xətası: {exc}"}
+    except Exception:
+        logger.exception("AI şəkil sorğusu uğursuz oldu")
+        return {"error": "Şəkil hazırda yaradıla bilmir."}

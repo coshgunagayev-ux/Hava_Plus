@@ -16,11 +16,31 @@ class NotificationService {
       requestSoundPermission: true,
     );
 
-    const initSettings = InitializationSettings(iOS: iosSettings);
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    const initSettings = InitializationSettings(
+      android: androidSettings,
+      iOS: iosSettings,
+    );
 
     await _plugin.initialize(
       settings: initSettings,
     );
+  }
+
+  static const _androidDetails = AndroidNotificationDetails(
+    'weather',
+    'Hava bildirişləri',
+    importance: Importance.high,
+    priority: Priority.high,
+  );
+
+  /// Android 13+ bildiriş icazəsini ayrıca istəyir.
+  static Future<void> requestPermission() async {
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
   }
 
   static Future<void> showWeatherAlert(String title, String body) async {
@@ -30,7 +50,10 @@ class NotificationService {
       presentSound: true,
     );
 
-    const details = NotificationDetails(iOS: iosDetails);
+    const details = NotificationDetails(
+      android: _androidDetails,
+      iOS: iosDetails,
+    );
 
     await _plugin.show(
       id: 0,
@@ -66,7 +89,10 @@ class NotificationService {
       presentSound: true,
     );
 
-    const details = NotificationDetails(iOS: iosDetails);
+    const details = NotificationDetails(
+      android: _androidDetails,
+      iOS: iosDetails,
+    );
 
     await _plugin.zonedSchedule(
       id: 1,

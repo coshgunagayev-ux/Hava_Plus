@@ -91,13 +91,26 @@ class _OutfitSectionState extends State<OutfitSection> {
       if (!mounted) return;
       setState(() {
         _items = (data['items'] as List<dynamic>?) ?? [];
-        _indexes = (data['indexes'] as List<dynamic>?) ?? [];
+        _indexes = _parseIndexes(data['indexes']);
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
     }
+  }
+
+  List<dynamic> _parseIndexes(dynamic raw) {
+    if (raw is! Map) return [];
+    const labels = {
+      'car_wash': 'Avtoyuma',
+      'umbrella': 'Çətir',
+      'comfort': 'Rahatlıq',
+    };
+    return [
+      for (final e in labels.entries)
+        if (raw[e.key] != null) {'label': e.value, 'status': raw[e.key]},
+    ];
   }
 
   Future<void> _askAi() async {

@@ -6,7 +6,12 @@ import 'outfit_section.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.init();
+  try {
+    await NotificationService.init();
+  } catch (e) {
+    // Bildiriş xətası tətbiqin açılmasına mane olmamalıdır.
+    debugPrint('Bildiriş servisi işə düşmədi: $e');
+  }
   runApp(const HavaPlusApp());
 }
 
@@ -158,29 +163,27 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Future<void> _toggleFavorite() async {
     final city = _selectedCity;
     final isFav = _favorites.contains(city);
+    final uri = Uri.parse('$_baseUrl/api/v1/favorites')
+        .replace(queryParameters: {'city': city});
     final client = HttpClient();
     try {
-      if (isFav) {
-        final req = await client.deleteUrl(
-          Uri.parse('$_baseUrl/api/v1/favorites/${Uri.encodeComponent(city)}'),
-        );
-        await req.close();
-      } else {
-        final req = await client.postUrl(Uri.parse('$_baseUrl/api/v1/favorites'));
-        req.headers.contentType = ContentType.json;
-        req.write(jsonEncode({'city': city}));
-        await req.close();
+      final req =
+          isFav ? await client.deleteUrl(uri) : await client.postUrl(uri);
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw Exception('Xəta: ${res.statusCode}');
       }
-      await _fetchFavorites();
+      // Server yenilənmiş siyahını qaytarır (boş siyahı da ola bilər).
+      final list = (jsonDecode(body) as List).map((e) => e.toString()).toList()
+        ..sort(_azCompare);
+      if (mounted) setState(() => _favorites = list);
     } catch (_) {
-      setState(() {
-        if (isFav) {
-          _favorites.remove(city);
-        } else {
-          _favorites.add(city);
-          _favorites.sort(_azCompare);
-        }
-      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sevimlilər yenilənmədi.')),
+        );
+      }
     } finally {
       client.close();
     }
@@ -200,6 +203,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       final title = '${data['title']}';
       final msgBody = '${data['body']}';
 
+      await NotificationService.requestPermission();
       await NotificationService.scheduleDailyMorning(
         title: title,
         body: msgBody,
